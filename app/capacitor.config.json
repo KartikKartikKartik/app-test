@@ -1,0 +1,9 @@
+{
+  "appId": "com.steady.glove",
+  "appName": "Steady",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

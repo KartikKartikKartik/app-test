@@ -1,0 +1,287 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Steady: glove companion</title>
+<meta name="claude:search" content="Steady is a phone companion app for a vibrating haptic glove. It has a home dashboard with weekly analytics, a live motion status page with waveforms and spectrum, a sensor calibration page, and a developer page for pairing an ESP32 over WebSocket. Teal, blue, orange and yellow palette.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--bg:#E9F4F5;--card:#fff;--ink:#12323B;--mut:#587780;--teal:#0F8B8D;--blue:#2F6DB5;--org:#F28C28;--yel:#F6C945;--line:#D3E4E7;--sky:#DDEFF1;--sh:0 8px 24px rgba(18,50,59,.09);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0F2B34;--card:#17404B;--ink:#EAF6F6;--mut:#9DC0C7;--line:#2A5C6B;--sky:#1F4D5A;--sh:0 8px 24px rgba(0,0,0,.25);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0F2B34;--card:#17404B;--ink:#EAF6F6;--mut:#9DC0C7;--line:#2A5C6B;--sky:#1F4D5A;--sh:0 8px 24px rgba(0,0,0,.25);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 Manrope,system-ui,sans-serif;padding-bottom:84px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:12px max(16px,calc(50% - 434px))}
+.brand{display:flex;gap:10px;align-items:center;font:800 22px 'Bricolage Grotesque',system-ui}
+main{max-width:900px;margin:auto;padding:4px 16px}
+.page:not([hidden]){display:grid;gap:14px}
+h1{font:800 clamp(26px,6vw,38px)/1.1 'Bricolage Grotesque',system-ui;letter-spacing:-.02em}
+h2{font:700 17px 'Bricolage Grotesque',system-ui;margin-bottom:6px}
+.mut,.note{color:var(--mut);font-size:13px}.note{margin-top:8px}
+.card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh)}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;align-items:center;background:linear-gradient(135deg,#0F8B8D,#2F6DB5);color:#fff;border-radius:30px;padding:24px}
+.hero p{margin:10px 0 16px;opacity:.92}.hero svg{width:100%;max-width:240px;justify-self:center}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero svg{max-height:210px}}
+.row{display:flex;gap:10px;flex-wrap:wrap}.rowb{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{border:0;border-radius:14px;padding:12px 18px;min-height:44px;font:700 14px Manrope,system-ui;background:var(--sky);color:var(--ink);cursor:pointer;transition:transform .12s,filter .2s}
+.btn:hover{filter:brightness(.96)}.btn:active{transform:scale(.96)}.btn.pri{background:var(--org);color:#2b1700}.btn.tl{background:var(--teal);color:#fff}
+.hero .btn:not(.pri){background:rgba(255,255,255,.2);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tile{border-radius:18px;padding:14px;background:var(--card);box-shadow:var(--sh);border-left:5px solid var(--org)}
+.tile:nth-child(2){border-color:var(--yel)}.tile:nth-child(3){border-color:var(--blue)}.tile:nth-child(4){border-color:var(--teal)}
+.tile small{color:var(--mut);display:block;font-size:12px}.tile b{font:800 26px 'Bricolage Grotesque',system-ui}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+svg text{font-family:Manrope,system-ui}
+.hrs{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:10px 0 4px}.hrs i{height:34px;border-radius:6px}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.meter,.bar{height:12px;border-radius:9px;background:var(--sky);overflow:hidden;margin-top:10px}
+.meter i,.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--yel),var(--org));transition:width .25s}
+canvas{width:100%;height:200px;display:block;margin-top:8px}
+.legend{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}.lg{width:12px;height:12px;border-radius:4px;background:var(--org)}.lg.b{background:var(--blue)}
+ul{list-style:none;padding:0}li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;font-size:13px}li b{color:var(--teal);min-width:76px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:14px 0;font-size:14px;font-weight:600}.sl input{grid-column:1/3;accent-color:var(--teal);width:100%}.sl output{color:var(--org);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:2px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:9px 18px;font:700 13px Manrope,system-ui;cursor:pointer}.chip:hover{border-color:var(--org)}
+.seg{display:flex;background:var(--sky);border-radius:14px;padding:4px;gap:4px}.seg button{flex:1;border:0;background:none;color:var(--mut);padding:10px 4px;border-radius:10px;font:700 13px Manrope,system-ui;cursor:pointer}.seg .on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+input[type=text],select{width:100%;padding:11px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Manrope,system-ui}
+label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+pre{background:#10303A;color:#E8F3F3;border-radius:14px;padding:14px;overflow-x:auto;font:12px/1.5 ui-monospace,monospace;max-height:380px;margin-top:10px}
+#log{max-height:240px;overflow:auto;font:12px ui-monospace,monospace;background:var(--sky);border-radius:12px;padding:8px;margin:10px 0;min-height:60px}#log .tx{color:var(--blue)}#log .rx{color:var(--teal)}
+.sens{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.sens div{background:var(--sky);border-radius:16px;padding:12px;text-align:center;font-size:12px}.sens b{display:block;font-size:15px}
+.mot i{display:block;width:56px;height:56px;border-radius:50%;background:var(--org);margin:10px auto}.mot i.on{animation:bz .12s infinite}@keyframes bz{50%{transform:translate(3px,-2px) scale(1.06)}}
+.ring{fill:none;stroke:#F6C945;stroke-width:3;opacity:0;transform-box:view-box;transform-origin:95px 150px}
+#glove.on .ring{animation:rg 1s ease-out 3}#glove.on .ring+.ring{animation-delay:.35s}@keyframes rg{from{opacity:.95;transform:scale(1)}to{opacity:0;transform:scale(4.5)}}
+.pill{display:flex;gap:8px;align-items:center;border:0;background:var(--card);color:var(--ink);padding:9px 14px;border-radius:999px;font:700 13px Manrope,system-ui;box-shadow:var(--sh);cursor:pointer}.pill i{width:10px;height:10px;border-radius:50%;background:var(--yel)}.pill i.ok{background:var(--teal)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--card);box-shadow:0 -6px 20px rgba(18,50,59,.1);display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav a{flex:1;max-width:120px;text-align:center;text-decoration:none;color:var(--mut);font:700 11px Manrope,system-ui;padding:6px 0;border-radius:14px;transition:.2s}nav a svg{display:block;margin:0 auto 2px}nav a.on{color:#2b1700;background:var(--yel)}
+#toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;opacity:0;transition:.25s;z-index:30;font-weight:600;pointer-events:none;max-width:90%;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#pin{position:fixed;inset:0;z-index:40;background:rgba(15,43,52,.88);display:none;align-items:center;justify-content:center;padding:16px}#pin.on{display:flex}
+.pinbox{background:var(--card);border-radius:28px;padding:24px;width:100%;max-width:320px;text-align:center;box-shadow:var(--sh)}
+.dots{display:flex;gap:12px;justify-content:center;margin:16px 0}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--teal)}.dots i.f{background:var(--org);border-color:var(--org)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{height:56px;border:0;border-radius:16px;background:var(--sky);color:var(--ink);font:700 20px Manrope,system-ui;cursor:pointer}.keys button:active{transform:scale(.94)}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style></head><body>
+<header class="top"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#F28C28"/><circle cx="16" cy="16" r="9" fill="#F6C945"/><circle cx="16" cy="16" r="4" fill="#0F8B8D"/></svg>Steady</div><button class="pill" data-go="dev"><i id="dot"></i><span id="pt">Demo mode</span></button></header>
+<main>
+<section class="page" id="home">
+<div class="hero"><div><h1>Steadier hands, one gentle pulse at a time.</h1><p>Steady reads your glove’s motion sensors and answers tremor with soft, controlled vibration.</p><div class="row"><button class="btn pri" data-go="live">Open live status</button><button class="btn" data-pulse>Test haptic pulse</button></div></div>
+<svg id="glove" viewBox="0 0 200 230" role="img" aria-label="Illustration of the haptic glove"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6C945"/><stop offset="1" stop-color="#F28C28"/></linearGradient></defs><g fill="url(#gg)"><rect x="48" y="30" width="22" height="100" rx="11"/><rect x="72" y="12" width="22" height="115" rx="11"/><rect x="96" y="20" width="22" height="108" rx="11"/><rect x="120" y="40" width="22" height="90" rx="11"/><rect x="40" y="100" width="110" height="100" rx="34"/><rect x="10" y="122" width="22" height="75" rx="11" transform="rotate(-25 21 160)"/></g><rect x="48" y="196" width="94" height="26" rx="9" fill="#2F6DB5"/><rect x="78" y="108" width="34" height="20" rx="5" fill="#2F6DB5"/><circle cx="85" cy="118" r="3" fill="#F6C945"/><circle class="ring" cx="95" cy="150" r="10"/><circle class="ring" cx="95" cy="150" r="10"/><circle cx="95" cy="150" r="10" fill="#0F8B8D"/></svg></div>
+<div class="tiles"><div class="tile"><small>Episodes this session</small><b id="t1">0</b></div><div class="tile"><small>Average tremor frequency</small><b id="t2">n/a</b></div><div class="tile"><small>Haptic support time</small><b id="t3">0 s</b></div><div class="tile"><small>Calm time</small><b id="t4">100%</b></div></div>
+<div class="card"><h2>This week</h2><p class="mut">Sample data until a glove is paired. Tap a bar for details.</p><svg id="wk" viewBox="0 0 320 150" role="img" aria-label="Tremor episodes per day"></svg><p class="note" id="wkd"></p></div>
+<div class="grid2"><div class="card"><h2>Time of day</h2><p class="mut">Darker orange means more episodes.</p><div class="hrs" id="hrs"></div><div class="axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div></div>
+<div class="card"><h2>Frequency profile (Hz)</h2><p class="mut">Blue bars sit inside your detection band.</p><svg id="hist" viewBox="0 0 320 120"></svg></div></div>
+</section>
+<section class="page" id="live" hidden>
+<div class="card"><div class="rowb"><div><h2 id="lst">Calm</h2><p class="mut" id="lsub"></p></div><span class="mut" id="src">Demo data</span></div><div class="meter"><i id="mt"></i></div></div>
+<div class="card"><div class="rowb"><h2>Motion signal</h2><div class="row"><button class="btn" id="pz">Pause</button><button class="btn" id="sm">Simulate tremor</button></div></div><canvas id="cv"></canvas><div class="legend"><span class="lg"></span>MPU6050 <span class="lg b" style="margin-left:10px"></span>ADXL345 <span style="margin-left:10px">Dashed lines: your threshold</span></div></div>
+<div class="grid2"><div class="card"><h2>Tremor spectrum (Hz)</h2><svg id="sp" viewBox="0 0 320 120"></svg><p class="mut" id="dom"></p></div>
+<div class="card mot"><h2>Haptic motor</h2><i id="mi"></i><p class="mut" id="mrd" style="text-align:center"></p><div class="row" style="justify-content:center;margin-top:10px"><button class="btn tl" data-pulse>Send test pulse</button></div></div></div>
+<div class="card"><h2>Event log</h2><ul id="ev"><li><span class="mut">Episodes will appear here.</span></li></ul></div>
+</section>
+<section class="page" id="cal" hidden>
+<div class="card"><h2>Rest baseline</h2><p class="mut">Rest your hand on a surface and keep still. Steady measures each sensor’s noise floor and suggests a threshold.</p><div class="sens" id="sens"></div><div class="row"><button class="btn pri" id="cap">Capture baseline</button></div><div class="bar"><i id="capb"></i></div><p class="note" id="capr">No baseline captured yet.</p></div>
+<div class="card"><h2>Presets</h2><div class="chips" id="pre"></div></div>
+<div class="card"><h2>Detection</h2><div id="sd"></div></div>
+<div class="card"><h2>Haptic feel</h2><div id="sh"></div><div class="row"><button class="btn tl" data-pulse>Feel it (this phone vibrates too)</button></div></div>
+<div class="row"><button class="btn pri" id="sv">Save</button><button class="btn" id="push">Send to glove</button><button class="btn" id="rs">Reset</button></div>
+</section>
+<section class="page" id="dev" hidden>
+<div class="seg" id="seg"><button data-t="c" class="on">Connect</button><button data-t="p">Protocol</button><button data-t="f">Firmware</button><button data-t="k">Console</button></div>
+<div class="pane" data-p="c"><div class="card"><h2>Pair your glove</h2><p class="mut">1. Power the glove. It opens pairing mode for two minutes and prints a 6-digit code on Serial.<br>2. Join the glove’s Wi-Fi network, or your home Wi-Fi.<br>3. Enter the address and code, then tap Pair glove.</p>
+<label class="f">Connection</label><select id="mode"><option value="demo">Built-in demo data</option><option value="ws">Glove over Wi-Fi (WebSocket)</option></select>
+<div class="grid2"><div><label class="f">Address</label><input type="text" id="host" value="192.168.4.1" autocapitalize="off" autocomplete="off"></div><div><label class="f">Port</label><input type="text" id="port" value="81" inputmode="numeric"></div></div>
+<label class="f">Pairing code</label><input type="text" id="code" maxlength="6" inputmode="numeric" placeholder="6 digits">
+<label class="f"><input type="checkbox" id="auto" checked> Reconnect automatically</label>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="pair">Pair glove</button><button class="btn" id="unp">Disconnect</button></div><p class="note" id="cs">Demo mode</p></div>
+<div class="card" style="margin-top:14px"><h2>Appearance</h2><select id="theme"><option value="auto">Match my phone</option><option value="light">Light</option><option value="dark">Dark</option></select><button class="btn" id="lk" style="margin-top:12px">Lock dev mode</button></div></div>
+<div class="pane" data-p="p" hidden><div class="card"><h2>Message protocol</h2><p class="mut">JSON over WebSocket. Add your own message types freely.</p><pre id="proto"></pre></div></div>
+<div class="pane" data-p="f" hidden><div class="card"><h2>Starter code</h2><select id="lang"><option value="cpp">ESP32 firmware (C++)</option><option value="py">Mock glove for testing (Python)</option></select><pre id="src2"></pre><div class="row" style="margin-top:10px"><button class="btn tl" id="copy">Copy code</button></div></div></div>
+<div class="pane" data-p="k" hidden><div class="card"><h2>Console</h2><div id="log"></div><input type="text" id="raw" placeholder='{"t":"ping"}' autocomplete="off"><div class="row" style="margin-top:10px"><button class="btn pri" id="tx">Send</button><button class="btn" id="clr">Clear</button></div></div></div>
+</section>
+</main>
+<div id="pin" role="dialog" aria-modal="true" aria-label="Developer PIN"><div class="pinbox" id="pb"><h2>Developer mode</h2><p class="mut">Enter your PIN to continue.</p><div class="dots" id="pd"></div><div class="keys" id="pk"></div><button class="btn" id="pc" style="margin-top:12px;width:100%">Cancel</button></div></div>
+<div id="toast" role="status"></div>
+<nav aria-label="Pages"><a href="#home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10H3z"/></svg>Home</a><a href="#live"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>Live</a><a href="#cal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Calibrate</a><a href="#dev"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</a></nav>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const D={th:.05,fmin:3,fmax:12,duty:73,on:150,off:100,sess:2000},cfg={...D};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('steady.cfg')||'{}'))}catch(e){}
+const S={mode:'demo',pause:false,sim:false,cap:false,m:[],a:[],events:0,stimMs:0,hz:{},stimUntil:0,rms:0,dom:0,spec:[],t0:Date.now(),last:false};
+let ws=null,want=false,tt=0,k=0,sel=6;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2400)}
+/* routing */
+const P=['home','live','cal','dev'];
+let U=false,last='home';
+function route(){let h=location.hash.slice(1);if(!P.includes(h))h='home';if(h=='dev'&&!U){showPin();location.replace('#'+last);return}last=h;P.forEach(p=>$('#'+p).hidden=p!==h);$$('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')=='#'+h));scrollTo(0,0);if(h=='live')size()}
+addEventListener('hashchange',route);
+$$('[data-go]').forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
+/* analytics */
+const WK=[['Mon',14],['Tue',9],['Wed',17],['Thu',11],['Fri',8],['Sat',12],['Sun',6]],HR=[0,0,0,0,1,2,3,5,6,4,3,2,2,3,4,5,4,3,2,2,1,1,0,0],HB=[1,3,6,9,12,8,5,3,2,1];
+function drawWeek(){const v=WK.map((d,i)=>d[1]+(i==6?S.events:0)),mx=Math.max(...v)+2;
+$('#wk').innerHTML=v.map((x,i)=>{const h=x/mx*100,X=12+i*44;return `<rect data-i="${i}" x="${X}" y="${120-h}" width="32" height="${h}" rx="9" fill="${i==sel?'var(--org)':'var(--teal)'}" style="cursor:pointer"/><text x="${X+16}" y="140" text-anchor="middle" font-size="11" fill="var(--mut)">${WK[i][0]}</text><text x="${X+16}" y="${114-h}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${x}</text>`}).join('');
+$('#wkd').textContent=`${WK[sel][0]}: ${v[sel]} tremor episodes, about ${Math.round(v[sel]*2.4)} s of haptic support.`}
+$('#wk').onclick=e=>{const i=e.target.dataset.i;if(i!=null){sel=+i;drawWeek()}};
+function drawHrs(){const n=new Date().getHours();$('#hrs').innerHTML=HR.map((x,h)=>{const v=x+(h==n?S.events:0);return `<i title="${h}:00, ${v} episodes" style="background:color-mix(in srgb,var(--org) ${Math.round(Math.min(1,v/7)*100)}%,var(--sky))"></i>`}).join('')}
+function drawHist(){const v=HB.map((x,i)=>x+(S.hz[i+3]||0)*2),mx=Math.max(...v);$('#hist').innerHTML=v.map((x,i)=>{const h=x/mx*85,X=10+i*31,f=i+3;return `<rect x="${X}" y="${100-h}" width="24" height="${h}" rx="7" fill="${f>=cfg.fmin&&f<=cfg.fmax?'var(--blue)':'var(--line)'}"/><text x="${X+12}" y="116" text-anchor="middle" font-size="10" fill="var(--mut)">${f}</text>`}).join('')}
+/* signal processing */
+const hp=x=>{const mu=x.reduce((p,c)=>p+c,0)/(x.length||1);return x.map(v=>v-mu)};
+function gz(x,f,fs){const c=2*Math.cos(2*Math.PI*f/fs);let a=0,b=0;for(const v of x){const s=v+c*a-b;b=a;a=s}return Math.sqrt(Math.max(0,a*a+b*b-c*a*b))/x.length*2}
+function analyze(){const w=hp(S.m.slice(-100));S.rms=Math.sqrt(w.reduce((p,c)=>p+c*c,0)/(w.length||1));S.spec=[];for(let f=3;f<=12;f++)S.spec.push(gz(w,f,50));S.dom=S.spec.indexOf(Math.max(...S.spec))+3}
+function feed(m,a){if(S.pause)return;S.m.push(m);S.a.push(a);if(S.m.length>200){S.m.shift();S.a.shift()}
+if(++k%5)return;analyze();if(S.mode=='demo'&&Date.now()>S.stimUntil&&S.m.length>=100&&S.rms>cfg.th&&S.dom>=cfg.fmin&&S.dom<=cfg.fmax)stimStart(cfg.sess)}
+function ring(){const g=$('#glove');g.classList.remove('on');void g.getBoundingClientRect();g.classList.add('on')}
+function note(t){const u=$('#ev'),li=document.createElement('li');li.innerHTML='<b></b><span></span>';li.firstChild.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});li.lastChild.textContent=t;if(u.firstChild&&!u.firstChild.firstChild.tagName)u.innerHTML='';u.prepend(li);while(u.children.length>8)u.lastChild.remove()}
+function stimStart(ms){S.stimUntil=Date.now()+ms;S.events++;S.stimMs+=ms;S.hz[S.dom]=(S.hz[S.dom]||0)+1;note(`Episode at ${S.dom} Hz, strength ${S.rms.toFixed(3)} g`);ring();drawWeek();drawHrs();drawHist()}
+/* demo generator */
+let t=0;
+setInterval(()=>{if(S.mode!='demo'||S.pause)return;t+=.02;const ph=t%30,epi=!S.cap&&(S.sim||(ph>18&&ph<26)),st=Date.now()<S.stimUntil,amp=(epi?.12+.02*Math.sin(t*.7):.006)*(st?.5:1),f=5.4+.4*Math.sin(t*.4),r=()=>Math.random()-.5;
+feed(amp*Math.sin(6.2832*f*t)+r()*.01,amp*.8*Math.sin(6.2832*f*t+.6)+r()*.01)},20);
+/* live page */
+const cv=$('#cv'),cx=cv.getContext('2d');
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=200*d;cx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);
+function wave(){const w=cv.clientWidth,h=200,st=getComputedStyle(document.documentElement),y0=h/2,sc=h/2/.25;cx.clearRect(0,0,w,h);cx.lineWidth=1;cx.strokeStyle=st.getPropertyValue('--line');[.25,.5,.75].forEach(y=>{cx.beginPath();cx.moveTo(0,h*y);cx.lineTo(w,h*y);cx.stroke()});
+cx.setLineDash([6,6]);cx.strokeStyle=st.getPropertyValue('--teal');[cfg.th,-cfg.th].forEach(v=>{cx.beginPath();cx.moveTo(0,y0-v*sc);cx.lineTo(w,y0-v*sc);cx.stroke()});cx.setLineDash([]);
+[[S.m,'--org'],[S.a,'--blue']].forEach(([d,c])=>{cx.strokeStyle=st.getPropertyValue(c);cx.lineWidth=2.2;cx.beginPath();d.forEach((v,i)=>{const x=i/199*w,y=y0-Math.max(-.25,Math.min(.25,v))*sc;i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()})}
+(function raf(){if(location.hash=='#live')wave();requestAnimationFrame(raf)})();
+setInterval(()=>{const n=Date.now(),st=n<S.stimUntil,c=Object.values(S.hz).reduce((p,v)=>p+v,0),fs=Object.entries(S.hz).reduce((p,[f,v])=>p+f*v,0);
+$('#t1').textContent=S.events;$('#t2').textContent=c?(fs/c).toFixed(1)+' Hz':'n/a';$('#t3').textContent=Math.round(S.stimMs/1000)+' s';$('#t4').textContent=Math.max(0,Math.round(100-S.stimMs/(n-S.t0)*100))+'%';
+if(location.hash!='#live')return;
+$('#mt').style.width=Math.min(100,S.rms/.15*100)+'%';$('#lst').textContent=st?'Haptic support active':S.rms>cfg.th?'Tremor detected':'Calm';
+$('#lsub').textContent=`Strength ${S.rms.toFixed(3)} g, dominant ${S.dom||'n/a'} Hz`;$('#src').textContent=S.mode=='demo'?'Demo data':'Live from glove';
+$('#mi').className=st?'on':'';$('#dom').textContent=`Detection band ${cfg.fmin} to ${cfg.fmax} Hz`;
+const mx=Math.max(.02,...S.spec);$('#sp').innerHTML=S.spec.map((v,i)=>{const h=v/mx*85,X=10+i*31,f=i+3;return `<rect x="${X}" y="${100-h}" width="24" height="${h}" rx="7" fill="${f==S.dom?'var(--org)':f>=cfg.fmin&&f<=cfg.fmax?'var(--teal)':'var(--line)'}"/><text x="${X+12}" y="116" text-anchor="middle" font-size="10" fill="var(--mut)">${f}</text>`}).join('')},120);
+$('#pz').onclick=e=>{S.pause=!S.pause;e.target.textContent=S.pause?'Resume':'Pause'};
+$('#sm').onclick=e=>{S.sim=!S.sim;e.target.classList.toggle('pri',S.sim);e.target.textContent=S.sim?'Stop simulating':'Simulate tremor'};
+/* haptics */
+function buzz(){ring();const p=[];for(let i=0;i<4;i++)p.push(cfg.on,cfg.off);try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}if(ws&&ws.readyState==1)send({t:'pulse',ms:(cfg.on+cfg.off)*4});$('#mi').className='on';setTimeout(()=>$('#mi').className='',(cfg.on+cfg.off)*4)}
+$$('[data-pulse]').forEach(b=>b.onclick=buzz);
+/* calibration */
+const SD=[['th','Tremor strength threshold',.01,.2,.005,'g'],['fmin','Lowest frequency',2,8,1,'Hz'],['fmax','Highest frequency',8,16,1,'Hz']],SH=[['duty','Motor strength',20,100,1,'%'],['on','Pulse length',50,400,10,'ms'],['off','Pause between pulses',20,400,10,'ms'],['sess','Support session',500,6000,100,'ms']];
+const sl=(id,sp)=>$(id).innerHTML=sp.map(([key,l,mn,mx,st,u])=>`<label class="sl"><span>${l}</span><output id="o_${key}">${cfg[key]} ${u}</output><input type="range" min="${mn}" max="${mx}" step="${st}" value="${cfg[key]}" data-k="${key}" data-u="${u}"></label>`).join('');
+function renderCal(){sl('#sd',SD);sl('#sh',SH);$('#mrd').textContent=`${cfg.duty}% strength, ${cfg.on} ms on, ${cfg.off} ms off`;drawHist()}
+document.addEventListener('input',e=>{const key=e.target.dataset.k;if(key){cfg[key]=+e.target.value;$('#o_'+key).textContent=cfg[key]+' '+e.target.dataset.u;$('#mrd').textContent=`${cfg.duty}% strength, ${cfg.on} ms on, ${cfg.off} ms off`;drawHist()}});
+const PR={Gentle:{th:.07,duty:55,on:120,off:160},Balanced:{th:.05,duty:73,on:150,off:100},Responsive:{th:.03,duty:90,on:180,off:80}};
+$('#pre').innerHTML=Object.keys(PR).map(n=>`<button class="chip" data-p="${n}">${n}</button>`).join('');
+$('#pre').onclick=e=>{const p=PR[e.target.dataset.p];if(p){Object.assign(cfg,p);renderCal();toast(e.target.dataset.p+' preset applied')}};
+const chip=c=>`<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><rect x="12" y="12" width="32" height="32" rx="7" fill="${c}"/><path d="M5 20h7M5 28h7M5 36h7M44 20h7M44 28h7M44 36h7" stroke="#F6C945" stroke-width="3" stroke-linecap="round"/><circle cx="21" cy="21" r="3" fill="#fff"/></svg>`;
+$('#sens').innerHTML=`<div>${chip('#2F6DB5')}MPU6050<b id="nm">n/a</b></div><div>${chip('#0F8B8D')}ADXL345<b id="na">n/a</b></div>`;
+$('#cap').onclick=()=>{S.cap=true;const b=$('#capb');b.style.width='0';$('#capr').textContent='Hold still for 3 seconds…';setTimeout(()=>b.style.width='100%',50);b.style.transition='width 3s linear';
+setTimeout(()=>{S.cap=false;b.style.transition='';const f=x=>{const w=hp(x.slice(-100));return w.reduce((p,c)=>p+Math.abs(c),0)/(w.length||1)},fm=f(S.m),fa=f(S.a);cfg.th=Math.max(.02,Math.round(Math.max(fm,fa)*8*200)/200);
+$('#nm').textContent=fm.toFixed(3)+' g';$('#na').textContent=fa.toFixed(3)+' g';$('#capr').textContent=`Baseline saved. Suggested threshold ${cfg.th} g applied.`;renderCal();toast('Baseline captured')},3200)};
+$('#sv').onclick=()=>{try{localStorage.setItem('steady.cfg',JSON.stringify(cfg))}catch(e){}toast('Settings saved on this phone')};
+$('#rs').onclick=()=>{Object.assign(cfg,D);renderCal();toast('Back to defaults')};
+$('#push').onclick=()=>send({t:'cfg',th:cfg.th,fmin:cfg.fmin,fmax:cfg.fmax,duty:Math.round(cfg.duty*40.95),on:cfg.on,off:cfg.off,sess:cfg.sess});
+/* gateway */
+function log(d,s){const l=$('#log'),e=document.createElement('div');e.className=d;e.textContent=new Date().toLocaleTimeString()+(d=='tx'?'  ↑ ':d=='rx'?'  ↓ ':'  • ')+s;l.prepend(e);while(l.children.length>80)l.lastChild.remove()}
+function send(o){const s=JSON.stringify(o);if(ws&&ws.readyState==1){ws.send(s);log('tx',s)}else toast('Glove not paired yet. Pair it on the Dev page.')}
+function setConn(on,txt){$('#dot').className=on?'ok':'';$('#pt').textContent=txt;$('#cs').textContent=txt}
+function closeWS(){want=false;if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}}
+function toDemo(txt){closeWS();S.mode='demo';S.m=[];S.a=[];setConn(false,txt||'Demo mode')}
+function hand(m){if(m.t=='paired'){S.mode='ws';S.m=[];S.a=[];try{if(m.token)localStorage.setItem('steady.tok',m.token)}catch(e){}setConn(true,'Paired: '+(m.name||'glove'));toast('Glove paired');$('#code').value=''}
+else if(m.t=='tel'){feed(+m.m||0,+m.a||0);const s=!!m.stim;if(s&&!S.last)stimStart(cfg.sess);S.last=s}
+else if(m.t=='err'){toast(m.msg||'Glove reported an error')}}
+function pair(){if($('#mode').value=='demo'){toDemo();toast('Using built-in demo data');return}
+const host=$('#host').value.trim()||'glove.local',port=$('#port').value.trim()||'81',code=$('#code').value.trim();let tok='';try{tok=localStorage.getItem('steady.tok')||''}catch(e){}
+if(!/^\d{6}$/.test(code)&&!tok){toast('Enter the 6-digit code shown by the glove');return}
+closeWS();want=true;setConn(false,'Connecting…');log('sys','Opening ws://'+host+':'+port);
+try{ws=new WebSocket('ws://'+host+':'+port)}catch(e){want=false;setConn(false,'Blocked by browser');log('sys','Blocked: secure (https) pages cannot open ws:// links. Open this app from the glove or from a saved file.');toast('Browser blocked the connection');return}
+ws.onopen=()=>send(/^\d{6}$/.test(code)?{t:'pair',code,app:'steady/1'}:{t:'hello',token:tok});
+ws.onmessage=e=>{if(!e.data.includes('"tel"'))log('rx',e.data);try{hand(JSON.parse(e.data))}catch(x){}};
+ws.onerror=()=>log('sys','Could not reach the glove. Check Wi-Fi and the address.');
+ws.onclose=()=>{S.mode='demo';setConn(false,'Disconnected');if(want&&$('#auto').checked)setTimeout(pair,2500)}}
+$('#pair').onclick=pair;$('#unp').onclick=()=>{toDemo();toast('Disconnected')};
+$('#mode').onchange=()=>{if($('#mode').value=='demo')toDemo()};
+$('#theme').onchange=e=>{const v=e.target.value;v=='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=v};
+$('#seg').onclick=e=>{const x=e.target.dataset.t;if(!x)return;$$('#seg button').forEach(b=>b.classList.toggle('on',b==e.target));$$('.pane').forEach(p=>p.hidden=p.dataset.p!=x)};
+const tx=()=>{const v=$('#raw').value.trim();if(!v)return;try{send(JSON.parse(v));$('#raw').value=''}catch(e){toast('That is not valid JSON')}};
+$('#tx').onclick=tx;$('#raw').onkeydown=e=>{if(e.key=='Enter')tx()};$('#clr').onclick=()=>$('#log').innerHTML='';
+$('#proto').textContent=String.raw`Transport  WebSocket  ws://<host>:81   (glove.local or 192.168.4.1)
+Encoding   one JSON object per message, key "t" is the type
+
+App -> glove
+{"t":"pair","code":"123456","app":"steady/1"}   first time
+{"t":"hello","token":"abc"}                      reconnect
+{"t":"cfg","th":0.05,"fmin":3,"fmax":12,
+ "duty":2990,"on":150,"off":100,"sess":2000}     duty is 0-4095
+{"t":"pulse","ms":600}                           test vibration
+
+Glove -> app
+{"t":"paired","name":"Glove-A1","token":"abc"}
+{"t":"tel","m":0.012,"a":0.010,"stim":0}         50 Hz, g units,
+                                                 stim=1 while vibrating
+{"t":"err","msg":"bad code"}
+
+Pairing mode: accept "pair" only for 120 s after boot,
+print a 6-digit code on Serial, then issue a token.`;
+const SRC={cpp:String.raw`#include <WiFi.h>
+#include <WebSocketsServer.h>   // links2004/WebSockets
+#include <ArduinoJson.h>
+WebSocketsServer ws(81);
+String pairCode, token; bool pairing = true;
+float hpM, hpA; bool stimming;  // fill from your sensor loop
+
+void onEvt(uint8_t n, WStype_t type, uint8_t* p, size_t len) {
+  if (type != WStype_TEXT) return;
+  JsonDocument d; deserializeJson(d, p, len);
+  String t = d["t"] | "";
+  if (t == "pair" && pairing && pairCode == String((const char*)d["code"])) {
+    token = String(esp_random(), HEX); pairing = false;
+    ws.sendTXT(n, "{\"t\":\"paired\",\"name\":\"Glove-A1\",\"token\":\"" + token + "\"}");
+  } else if (t == "hello" && token == String((const char*)d["token"])) {
+    ws.sendTXT(n, "{\"t\":\"paired\",\"name\":\"Glove-A1\"}");
+  } else if (t == "cfg")   { /* apply d["th"], d["duty"], d["on"], d["off"] */ }
+  else if (t == "pulse")   { /* setAll(DUTY) for d["ms"] */ }
+}
+void setup() {
+  WiFi.softAP("Glove-A1", "steadyglove");   // phone joins this network
+  pairCode = String(esp_random() % 900000 + 100000);
+  Serial.println("Pair code: " + pairCode);
+  ws.begin(); ws.onEvent(onEvt);
+}
+void loop() {
+  ws.loop();
+  if (pairing && millis() > 120000) pairing = false;
+  static uint32_t last;
+  if (millis() - last >= 20) { last = millis();
+    char b[96];
+    snprintf(b, 96, "{\"t\":\"tel\",\"m\":%.4f,\"a\":%.4f,\"stim\":%d}", hpM, hpA, stimming);
+    ws.broadcastTXT(b);
+  }
+}`,py:String.raw`# pip install websockets   (run on your PC, address = PC's IP, port 81)
+import asyncio, json, math, time, websockets
+CODE = "123456"
+
+async def handle(ws):
+    async for raw in ws:
+        m = json.loads(raw)
+        if m["t"] == "pair" and m["code"] == CODE:
+            await ws.send(json.dumps({"t": "paired", "name": "MockGlove", "token": "abc"}))
+            t0 = time.time()
+            while True:
+                t = time.time() - t0
+                amp = 0.1 if int(t) % 20 > 10 else 0.005
+                await ws.send(json.dumps({"t": "tel",
+                    "m": amp * math.sin(6 * math.pi * t),
+                    "a": amp * 0.8 * math.sin(6 * math.pi * t + 0.6),
+                    "stim": 0}))
+                await asyncio.sleep(0.02)
+
+async def main():
+    async with websockets.serve(handle, "0.0.0.0", 81):
+        await asyncio.Future()
+asyncio.run(main())`};
+const showSrc=()=>$('#src2').textContent=SRC[$('#lang').value];$('#lang').onchange=showSrc;showSrc();
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#src2').textContent);toast('Code copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#src2'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Code selected, use your phone’s copy')}};
+/* dev PIN gate (client-side only: a convenience lock, not real security) */
+const DEV_PIN='160';let pb='';
+function dots(){$('#pd').innerHTML=[...DEV_PIN].map((_,i)=>`<i class="${i<pb.length?'f':''}"></i>`).join('')}
+function showPin(){pb='';dots();$('#pin').classList.add('on')}
+function hidePin(){$('#pin').classList.remove('on')}
+$('#pk').innerHTML=[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(x=>x===''?'<span></span>':`<button data-d="${x}" aria-label="${x=='⌫'?'Delete':x}">${x}</button>`).join('');
+$('#pk').onclick=e=>{const d=e.target.dataset.d;if(d==null)return;if(d=='⌫')pb=pb.slice(0,-1);else if(pb.length<DEV_PIN.length)pb+=d;dots();
+if(pb.length==DEV_PIN.length){if(pb==DEV_PIN){U=true;hidePin();location.hash='dev';toast('Dev mode unlocked')}else{const b=$('#pb');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');try{navigator.vibrate&&navigator.vibrate(120)}catch(x){}pb='';setTimeout(dots,350);toast('Wrong PIN')}}};
+$('#pc').onclick=hidePin;$('#lk').onclick=()=>{U=false;location.hash='home';toast('Dev mode locked')};
+/* start */
+renderCal();drawWeek();drawHrs();route();size();log('sys','Console ready. Demo data is running.');
+</script></body></html>
